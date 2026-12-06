@@ -1,33 +1,61 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { apiGet } from "@/lib/api";
+import { useCallback, useEffect, useState } from "react";
 import { ArrowRight, Database, FlaskConical, RefreshCw, ShieldCheck } from "lucide-react";
 import Link from "next/link";
+import {
+  apiGet,
+  type BenchmarkRunSummary,
+  type DatabaseSchema,
+  type HealthStatus,
+} from "@/lib/api";
 
 export default function OverviewPage() {
-  const [health, setHealth] = useState<any>(null);
-  const [database, setDatabase] = useState<any>(null);
+  const [health, setHealth] = useState<HealthStatus | null>(null);
+  const [database, setDatabase] = useState<DatabaseSchema | null>(null);
+  const [latestRun, setLatestRun] = useState<BenchmarkRunSummary | null>(null);
 
-  async function refreshHealth() {
+  const refreshHealth = useCallback(async () => {
     try {
-      setHealth(await apiGet<any>("/api/health"));
+      setHealth(await apiGet<HealthStatus>("/api/health"));
     } catch {
       setHealth(null);
     }
-  }
-
-  useEffect(() => {
-    refreshHealth();
-    apiGet<any>("/api/database/schema").then(setDatabase).catch(() => setDatabase(null));
-    const timer = window.setInterval(refreshHealth, 10000);
-    return () => window.clearInterval(timer);
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    async function init() {
+      try {
+        const [h, db, runsRes] = await Promise.all([
+          apiGet<HealthStatus>("/api/health").catch(() => null),
+          apiGet<DatabaseSchema>("/api/database/schema").catch(() => null),
+          apiGet<{ runs: BenchmarkRunSummary[] }>("/api/benchmark/runs").catch(() => ({ runs: [] })),
+        ]);
+        if (!active) return;
+        setHealth(h);
+        setDatabase(db);
+        setLatestRun(runsRes.runs?.[0] ?? null);
+      } catch {
+        // ignore startup polling error
+      }
+    }
+    void init();
+    const timer = window.setInterval(() => void refreshHealth(), 10000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [refreshHealth]);
+
   const cards = [
-    { label: "Database tables", value: database?.tables?.length ?? "—", icon: Database },
-    { label: "Baseline model", value: "Qwen 1.5B", icon: ShieldCheck },
-    { label: "Evaluation tiers", value: "T0–T3", icon: FlaskConical },
+    { label: "Active database tables", value: database?.tables?.length ?? "—", icon: Database },
+    { label: "Baseline model", value: health?.baseline_model_id ?? "qwen2.5-coder:1.5b", icon: ShieldCheck },
+    {
+      label: "Latest baseline accuracy",
+      value: latestRun ? `${(latestRun.metrics.execution_accuracy * 100).toFixed(1)}%` : "No run yet",
+      icon: FlaskConical,
+    },
   ];
 
   return (
@@ -36,19 +64,19 @@ export default function OverviewPage() {
         <div className="text-[12px] font-medium uppercase tracking-[0.12em] text-slate-500">Overview</div>
         <h1 className="mt-2 text-[26px] font-semibold tracking-tight text-slate-950">Research evaluation workspace</h1>
         <p className="mt-2 max-w-2xl text-[13px] leading-6 text-slate-500">
-          Evaluate text-to-SQL reliability under controlled schema noise, custom database contexts, and fixed model settings.
+          Measure how untuned small LLMs degrade under increasing RAG schema noise (T0 clean → T1 moderate → T2 heavy distractors → T3 missing columns), then compare against fine-tuned adapters.
         </p>
       </div>
 
       <section className="grid gap-4 md:grid-cols-3">
         {cards.map((card) => (
           <div key={card.label} className="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-            <div className="flex items-start justify-between">
-              <div>
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
                 <div className="text-[12px] font-medium text-slate-500">{card.label}</div>
-                <div className="mt-3 text-[24px] font-semibold tracking-tight text-slate-950">{card.value}</div>
+                <div className="mt-3 truncate text-[22px] font-semibold tracking-tight text-slate-950">{card.value}</div>
               </div>
-              <div className="grid h-9 w-9 place-items-center rounded-lg bg-slate-100 text-slate-600">
+              <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-600">
                 <card.icon size={17} strokeWidth={1.8} />
               </div>
             </div>
@@ -63,9 +91,9 @@ export default function OverviewPage() {
           </div>
           <div className="divide-y divide-slate-100">
             {[
-              ["1", "Configure a database", "Use the built-in demo or define a custom schema.", "/databases"],
-              ["2", "Run baseline inference", "Test the untuned Qwen 1.5B model on real queries.", "/playground"],
-              ["3", "Persist the benchmark", "Save predictions and execution metrics before fine-tuning.", "/baseline"],
+              ["1", "Configure a database or download BIRD", "Inspect schemas or prepare BIRD Mini-Dev SQLite databases.", "/databases"],
+              ["2", "Probe noise sensitivity in SQL Playground", "Run demo or custom NL queries across T0–T3 and compare against Reference SQL.", "/playground"],
+              ["3", "Run & interpret baseline evaluation", "Inspect per-tier accuracy drop (T0 → T2), distractor leakage, and side-by-side query diffs.", "/baseline"],
             ].map(([number, title, copy, href]) => (
               <Link key={number} href={href} className="flex items-center gap-4 px-5 py-5 transition hover:bg-slate-50">
                 <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-slate-200 text-[12px] font-semibold text-slate-600">{number}</div>
@@ -82,14 +110,16 @@ export default function OverviewPage() {
         <div className="rounded-xl border border-slate-200 bg-white p-5">
           <div className="flex items-center justify-between">
             <h2 className="text-[14px] font-semibold text-slate-900">Runtime status</h2>
-            <button onClick={refreshHealth} aria-label="Refresh runtime status" className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100">
+            <button onClick={() => void refreshHealth()} aria-label="Refresh runtime status" className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100">
               <RefreshCw size={14} />
             </button>
           </div>
           <div className="mt-5 space-y-4 text-[12px]">
             <div className="flex items-center justify-between">
               <span className="text-slate-500">Backend</span>
-              <span className="font-medium text-emerald-700">Connected</span>
+              <span className={health ? "font-medium text-emerald-700" : "font-medium text-red-700"}>
+                {health ? "Connected" : "Unreachable"}
+              </span>
             </div>
             <div className="flex items-center justify-between">
               <span className="text-slate-500">Ollama inference</span>

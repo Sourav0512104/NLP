@@ -1,3 +1,4 @@
+from contextlib import closing
 import sqlite3
 from pathlib import Path
 
@@ -60,6 +61,94 @@ CREATE TABLE inventory (
     FOREIGN KEY (warehouse_id) REFERENCES warehouses(warehouse_id)
 );
 
+-- Realistic distractor tables for T1 (5 distractors) and T2 (15 distractors) RAG noise testing
+CREATE TABLE suppliers (
+    supplier_id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    country TEXT NOT NULL,
+    rating REAL NOT NULL
+);
+
+CREATE TABLE shipments (
+    shipment_id INTEGER PRIMARY KEY,
+    order_id INTEGER NOT NULL,
+    carrier TEXT NOT NULL,
+    shipped_date TEXT NOT NULL,
+    status TEXT NOT NULL
+);
+
+CREATE TABLE returns (
+    return_id INTEGER PRIMARY KEY,
+    order_item_id INTEGER NOT NULL,
+    reason TEXT NOT NULL,
+    refund_amount REAL NOT NULL,
+    return_date TEXT NOT NULL
+);
+
+CREATE TABLE discounts (
+    discount_id INTEGER PRIMARY KEY,
+    code TEXT NOT NULL,
+    category TEXT NOT NULL,
+    percent_off REAL NOT NULL
+);
+
+CREATE TABLE product_reviews (
+    review_id INTEGER PRIMARY KEY,
+    product_id INTEGER NOT NULL,
+    customer_id INTEGER NOT NULL,
+    rating INTEGER NOT NULL,
+    created_date TEXT NOT NULL
+);
+
+CREATE TABLE support_tickets (
+    ticket_id INTEGER PRIMARY KEY,
+    customer_id INTEGER NOT NULL,
+    subject TEXT NOT NULL,
+    priority TEXT NOT NULL,
+    status TEXT NOT NULL
+);
+
+CREATE TABLE employees (
+    employee_id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    department_id INTEGER NOT NULL,
+    role TEXT NOT NULL
+);
+
+CREATE TABLE departments (
+    department_id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    budget REAL NOT NULL
+);
+
+CREATE TABLE marketing_campaigns (
+    campaign_id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    channel TEXT NOT NULL,
+    spend REAL NOT NULL
+);
+
+CREATE TABLE invoices (
+    invoice_id INTEGER PRIMARY KEY,
+    order_id INTEGER NOT NULL,
+    total_due REAL NOT NULL,
+    issued_date TEXT NOT NULL
+);
+
+CREATE TABLE wishlists (
+    wishlist_id INTEGER PRIMARY KEY,
+    customer_id INTEGER NOT NULL,
+    product_id INTEGER NOT NULL,
+    added_date TEXT NOT NULL
+);
+
+CREATE TABLE audit_logs (
+    log_id INTEGER PRIMARY KEY,
+    entity_type TEXT NOT NULL,
+    action TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
 INSERT INTO customers VALUES
 (1, 'Asha Rao', 'India', '2024-01-10'),
 (2, 'Mateo Silva', 'Brazil', '2024-02-14'),
@@ -106,6 +195,46 @@ INSERT INTO inventory VALUES
 (3, 3, 2, 25),
 (4, 4, 3, 80),
 (5, 5, 3, 30);
+
+INSERT INTO suppliers VALUES
+(1, 'KeyTech Supply', 'India', 4.8),
+(2, 'Global Optics', 'USA', 4.5);
+
+INSERT INTO shipments VALUES
+(1, 101, 'BlueDart', '2024-07-02', 'delivered'),
+(2, 103, 'FedEx', '2024-07-09', 'in_transit');
+
+INSERT INTO returns VALUES
+(1, 6, 'Cancelled before dispatch', 37.50, '2024-08-03');
+
+INSERT INTO discounts VALUES
+(1, 'AUDIO10', 'Audio', 10.0),
+(2, 'WELCOME5', 'Accessories', 5.0);
+
+INSERT INTO product_reviews VALUES
+(1, 1, 1, 5, '2024-07-05'),
+(2, 3, 2, 4, '2024-07-11');
+
+INSERT INTO support_tickets VALUES
+(1, 5, 'Order cancellation', 'normal', 'closed');
+
+INSERT INTO employees VALUES
+(1, 'Kiran Verma', 1, 'Operations Lead');
+
+INSERT INTO departments VALUES
+(1, 'Fulfillment', 120000.0);
+
+INSERT INTO marketing_campaigns VALUES
+(1, 'Summer Tech', 'Search', 4500.0);
+
+INSERT INTO invoices VALUES
+(1, 101, 114.99, '2024-07-01');
+
+INSERT INTO wishlists VALUES
+(1, 1, 5, '2024-07-15');
+
+INSERT INTO audit_logs VALUES
+(1, 'order', 'created', '2024-07-01');
 """
 
 
@@ -113,6 +242,7 @@ def create_sample_database(path: Path) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.exists():
         path.unlink()
-    with sqlite3.connect(path) as connection:
-        connection.executescript(SCHEMA)
+    with closing(sqlite3.connect(path)) as connection:
+        with connection:
+            connection.executescript(SCHEMA)
     return path

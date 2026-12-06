@@ -30,8 +30,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <header className="flex h-16 items-center justify-between border-b border-slate-200 bg-white px-6 lg:px-8">
             <div className="text-[13px] font-medium text-slate-600">Workspace / RobustSQL Research</div>
             <div className="flex items-center gap-2 rounded-md border border-slate-200 px-3 py-1.5 text-[12px] text-slate-600">
-              <span className="h-2 w-2 rounded-full bg-emerald-500" />
-              Local environment
+              <span className="h-2 w-2 rounded-full bg-slate-400" />
+              Local evaluation environment
             </div>
           </header>
           {children}

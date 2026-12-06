@@ -57,8 +57,8 @@ class OllamaClient:
                 "detail": str(exc),
             }
 
-    def generate(self, question: str, schema_context: str) -> dict:
-        prompt = build_prompt(question, schema_context)
+    def generate(self, question: str, schema_context: str, evidence: str | None = None) -> dict:
+        prompt = build_prompt(question, schema_context, evidence=evidence)
         response = requests.post(
             f"{self.base_url}/api/chat",
             json={

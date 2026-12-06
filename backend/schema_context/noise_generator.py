@@ -21,15 +21,39 @@ def build_context(
     rng.shuffle(selected)
 
     removed_field = None
-    if tier == "T3" and remove_field:
+    if tier == "T3" and remove_field and "." in remove_field:
         table_name, column_name = remove_field.split(".", 1)
+        target_table_lower = table_name.lower()
+        target_col_lower = column_name.lower()
+        updated_selected = []
         for table in selected:
-            if table["name"] == table_name:
-                table = dict(table)
-                table["columns"] = [c for c in table["columns"] if c["name"] != column_name]
-                selected[selected.index(next(x for x in selected if x["name"] == table_name))] = table
-                removed_field = remove_field
-                break
+            table_copy = dict(table)
+            if table_copy["name"].lower() == target_table_lower:
+                before_count = len(table_copy["columns"])
+                table_copy["columns"] = [
+                    c for c in table_copy["columns"] if c["name"].lower() != target_col_lower
+                ]
+                if len(table_copy["columns"]) < before_count:
+                    removed_field = remove_field
+            # Strip any foreign keys that expose the removed column on this or referencing tables
+            table_copy["foreign_keys"] = [
+                fk
+                for fk in table_copy.get("foreign_keys", [])
+                if not (
+                    (
+                        table_copy["name"].lower() == target_table_lower
+                        and fk["column"].lower() == target_col_lower
+                    )
+                    or (
+                        fk["referenced_table"].lower() == target_table_lower
+                        and fk["referenced_column"].lower() == target_col_lower
+                    )
+                )
+            ]
+            updated_selected.append(table_copy)
+        selected = updated_selected
+        if removed_field is None:
+            removed_field = remove_field
 
     return {
         "tier": tier,

@@ -1,0 +1,10 @@
+transformers>=4.46.0,<5.0.0
+peft>=0.13.0
+bitsandbytes>=0.44.0
+accelerate>=1.0.0
+datasets>=3.0.0
+sentencepiece>=0.2.0
+protobuf>=4.25.0
+sqlglot>=26.0
+requests>=2.32.0
+gguf>=0.10.0

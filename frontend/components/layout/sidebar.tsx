@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -11,6 +12,7 @@ import {
   Scale,
   TerminalSquare,
 } from "lucide-react";
+import { apiGet, type HealthStatus } from "@/lib/api";
 
 const navigation = [
   { name: "Overview", href: "/", icon: LayoutDashboard },
@@ -23,6 +25,29 @@ const navigation = [
 
 export function Sidebar() {
   const pathname = usePathname();
+  const [health, setHealth] = useState<HealthStatus | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      try {
+        const data = await apiGet<HealthStatus>("/api/health");
+        if (active) setHealth(data);
+      } catch {
+        if (active) setHealth(null);
+      }
+    }
+    void load();
+    const timer = window.setInterval(() => void load(), 15000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, []);
+
+  const modelReady = Boolean(health?.baseline_model?.available);
+  const backendReady = Boolean(health);
+
   return (
     <aside className="fixed inset-y-0 left-0 z-40 hidden w-[248px] border-r border-slate-200 bg-[#f8fafc] lg:block">
       <div className="flex h-16 items-center border-b border-slate-200 px-6">
@@ -57,10 +82,16 @@ export function Sidebar() {
       <div className="absolute bottom-0 w-full border-t border-slate-200 p-4">
         <div className="rounded-lg border border-slate-200 bg-white p-3">
           <div className="flex items-center gap-2 text-[12px] font-medium text-slate-700">
-            <Activity size={14} className="text-emerald-600" />
+            <Activity size={14} className={modelReady ? "text-emerald-600" : backendReady ? "text-amber-600" : "text-red-600"} />
             System status
           </div>
-          <div className="mt-2 text-[11px] text-slate-500">Local inference available</div>
+          <div className="mt-2 text-[11px] text-slate-500">
+            {modelReady
+              ? `Ollama ready (${health?.baseline_model_id})`
+              : backendReady
+                ? "Backend ready · Ollama offline"
+                : "Backend unreachable"}
+          </div>
         </div>
       </div>
     </aside>

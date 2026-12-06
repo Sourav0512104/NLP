@@ -1,10 +1,18 @@
-def build_prompt(question: str, schema_context: str) -> str:
+def build_prompt(question: str, schema_context: str, evidence: str | None = None) -> str:
+    evidence_block = f"Evidence / hint: {evidence.strip()}\n" if evidence and evidence.strip() else ""
     return (
         "Task: translate the question into one read-only SQLite SELECT query.\n"
         "Use only the tables and columns in the supplied schema. Do not invent fields.\n"
-        "Return exactly the two tagged blocks shown below. Do not use Markdown fences or add commentary.\n"
-        "The schema_link block must contain only comma-separated table.column references, or the exact "
-        "UNANSWERABLE message. It must not contain SQL expressions or clauses.\n"
+        "If the question cannot be answered using only the supplied schema (for example, a required table or column is missing), "
+        "return UNANSWERABLE in both blocks:\n"
+        "<schema_link>\n"
+        "UNANSWERABLE: Missing required schema field\n"
+        "</schema_link>\n"
+        "<sql>\n"
+        "UNANSWERABLE\n"
+        "</sql>\n\n"
+        "Otherwise, return exactly the two tagged blocks shown below. Do not use Markdown fences or add commentary.\n"
+        "The schema_link block must contain only comma-separated table.column references, or UNANSWERABLE.\n"
         "The sql block must contain a complete query starting with SELECT (or WITH followed by SELECT).\n"
         "Do not omit any opening or closing tag.\n\n"
         "Required format:\n"
@@ -15,6 +23,7 @@ def build_prompt(question: str, schema_context: str) -> str:
         "SELECT ... FROM ...\n"
         "</sql>\n\n"
         f"Database schema:\n{schema_context}\n\n"
+        f"{evidence_block}"
         f"Question: {question}\n"
         "Answer using the required format only:"
     )

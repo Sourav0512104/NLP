@@ -1,3 +1,4 @@
+from contextlib import closing
 import sqlite3
 from pathlib import Path
 from typing import Any
@@ -8,7 +9,7 @@ class DatabaseManager:
         self.path = path
 
     def inspect(self) -> dict[str, Any]:
-        with sqlite3.connect(self.path) as connection:
+        with closing(sqlite3.connect(self.path)) as connection:
             connection.row_factory = sqlite3.Row
             tables = []
             table_names = [
@@ -45,7 +46,7 @@ class DatabaseManager:
         stripped = sql.strip().rstrip(";")
         if not stripped.upper().startswith("SELECT") and not stripped.upper().startswith("WITH"):
             raise ValueError("Only SELECT and WITH queries are allowed")
-        with sqlite3.connect(f"file:{self.path}?mode=ro", uri=True) as connection:
+        with closing(sqlite3.connect(f"file:{self.path}?mode=ro", uri=True)) as connection:
             connection.row_factory = sqlite3.Row
             cursor = connection.execute(stripped)
             rows = [dict(row) for row in cursor.fetchmany(100)]
