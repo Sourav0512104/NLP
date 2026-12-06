@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.py[cod]
+.next/
+node_modules/
+data/raw/bird/
+models/base/
+models/adapters/
+models/merged/
+models/gguf/
+artifacts/**/*.sqlite

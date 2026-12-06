@@ -1,0 +1,20 @@
+def build_prompt(question: str, schema_context: str) -> str:
+    return (
+        "Task: translate the question into one read-only SQLite SELECT query.\n"
+        "Use only the tables and columns in the supplied schema. Do not invent fields.\n"
+        "Return exactly the two tagged blocks shown below. Do not use Markdown fences or add commentary.\n"
+        "The schema_link block must contain only comma-separated table.column references, or the exact "
+        "UNANSWERABLE message. It must not contain SQL expressions or clauses.\n"
+        "The sql block must contain a complete query starting with SELECT (or WITH followed by SELECT).\n"
+        "Do not omit any opening or closing tag.\n\n"
+        "Required format:\n"
+        "<schema_link>\n"
+        "table.column, table.column\n"
+        "</schema_link>\n"
+        "<sql>\n"
+        "SELECT ... FROM ...\n"
+        "</sql>\n\n"
+        f"Database schema:\n{schema_context}\n\n"
+        f"Question: {question}\n"
+        "Answer using the required format only:"
+    )
