@@ -146,7 +146,8 @@ def build_training_examples(
         if roll < t3_ratio:
             tier = "T3"
             unanswerable = True
-            remove_field = rng.choice(gold_links)
+            non_id_links = [lnk for lnk in gold_links if not lnk.lower().endswith("id") and not lnk.lower().endswith("_id")]
+            remove_field = rng.choice(non_id_links or gold_links)
             schema_link_str = f"UNANSWERABLE: Missing required schema field {remove_field}"
             ref_sql = "UNANSWERABLE"
             target_text = format_target_response("", "", unanswerable=True, removed_field=remove_field)
