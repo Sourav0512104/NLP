@@ -16,7 +16,7 @@ class OllamaClient:
             response.raise_for_status()
             models = response.json().get("models", [])
             installed = [model.get("name", "") for model in models]
-            model_available = self.model in installed
+            model_available = self.model in installed or (":" not in self.model and f"{self.model}:latest" in installed)
             return {
                 "available": model_available,
                 "engine": "ollama",

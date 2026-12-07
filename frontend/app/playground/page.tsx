@@ -9,6 +9,7 @@ import {
   type DatabaseSchema,
   type DemoQuery,
   type GenerateResponse,
+  type HealthStatus,
 } from "@/lib/api";
 
 export default function PlaygroundPage() {
@@ -17,6 +18,8 @@ export default function PlaygroundPage() {
     "SELECT p.name, SUM(oi.quantity) AS units FROM products p JOIN order_items oi ON p.product_id = oi.product_id GROUP BY p.product_id, p.name;",
   );
   const [tier, setTier] = useState("T0");
+  const [selectedModel, setSelectedModel] = useState("");
+  const [availableModels, setAvailableModels] = useState<string[]>([]);
   const [relevantTables, setRelevantTables] = useState<string[]>(["products", "order_items"]);
   const [removeField, setRemoveField] = useState("");
   const [schema, setSchema] = useState<DatabaseSchema | null>(null);
@@ -28,9 +31,10 @@ export default function PlaygroundPage() {
   useEffect(() => {
     let active = true;
     async function load() {
-      const [schemaRes, demosRes] = await Promise.all([
+      const [schemaRes, demosRes, healthRes] = await Promise.all([
         apiGet<DatabaseSchema>("/api/database/schema").catch(() => null),
         apiGet<{ queries: DemoQuery[] }>("/api/evaluation/demo-queries").catch(() => ({ queries: [] })),
+        apiGet<HealthStatus>("/api/health").catch(() => null),
       ]);
       if (!active) return;
       if (schemaRes) {
@@ -38,6 +42,13 @@ export default function PlaygroundPage() {
       }
       if (demosRes.queries?.length) {
         setDemoQueries(demosRes.queries);
+      }
+      if (healthRes) {
+        const installed = healthRes.baseline_model?.installed_models ?? [];
+        const fallback = healthRes.baseline_model_id ? [healthRes.baseline_model_id] : [];
+        const models = installed.length ? installed : fallback;
+        setAvailableModels(models);
+        setSelectedModel((prev) => prev || healthRes.baseline_model_id || models[0] || "");
       }
     }
     void load();
@@ -74,6 +85,7 @@ export default function PlaygroundPage() {
         relevant_tables: relevantTables.length ? relevantTables : undefined,
         remove_field: tier === "T3" && removeField.trim() ? removeField.trim() : undefined,
         reference_sql: referenceSql.trim() ? referenceSql.trim() : undefined,
+        model: selectedModel || undefined,
       });
       setResult(data);
     } catch (error: unknown) {
@@ -183,6 +195,21 @@ export default function PlaygroundPage() {
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
               <div className="flex flex-wrap items-center gap-3">
+                {availableModels.length > 0 && (
+                  <select
+                    value={selectedModel}
+                    onChange={(event) => setSelectedModel(event.target.value)}
+                    aria-label="Select Ollama model"
+                    className="h-9 rounded-md border border-slate-200 bg-white px-3 text-[12px] font-medium"
+                  >
+                    {availableModels.map((m) => (
+                      <option key={m} value={m}>
+                        {m.includes("finetuned") ? `${m} (Fine-tuned)` : `${m} (Baseline)`}
+                      </option>
+                    ))}
+                  </select>
+                )}
+
                 <select
                   value={tier}
                   onChange={(event) => setTier(event.target.value)}
@@ -224,7 +251,8 @@ export default function PlaygroundPage() {
             <section className="rounded-xl border border-slate-200 bg-white">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-3">
                 <span className="text-[12px] font-semibold">
-                  Generated result {result.tier ? `(${result.tier})` : ""}
+                  Generated result {result.tier ? `(${result.tier})` : ""}{" "}
+                  {result.model ? <span className="font-normal text-slate-500">· {result.model}</span> : null}
                 </span>
                 {result.comparison && (
                   <span

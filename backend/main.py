@@ -8,13 +8,14 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from backend.config import CUSTOM_DB, BENCHMARK_STORE, CUSTOM_DATABASE_DIR, OLLAMA_MODEL, DATA_DIR
+from backend.config import CUSTOM_DB, BENCHMARK_STORE, CUSTOM_DATABASE_DIR, OLLAMA_BASE_URL, OLLAMA_MODEL, DATA_DIR
 from backend.database.sample_database import create_sample_database
 from backend.database.manager import DatabaseManager
 from backend.database.benchmark_store import init_store, list_runs, get_run
 from backend.schema_context.serializer import serialize_schema
 from backend.schema_context.noise_generator import build_context
 from backend.inference.model_loader import get_baseline_client
+from backend.inference.ollama_loader import OllamaClient
 from backend.verification.sql_verifier import verify_sql
 from backend.evaluation.benchmark_runner import run_baseline, compare_execution_results
 from backend.database.custom_database import create_custom_database
@@ -54,6 +55,7 @@ class GenerateRequest(BaseModel):
     remove_field: str | None = None
     reference_sql: str | None = None
     evidence: str | None = None
+    model: str | None = None
 
 
 def _extract_tables_from_sql(sql: str | None, valid_table_names: set[str]) -> set[str]:
@@ -311,7 +313,7 @@ def generate(request: GenerateRequest):
         remove_field=request.remove_field,
     )
     supplied_schema = serialize_schema(context["tables"])
-    client = get_baseline_client()
+    client = OllamaClient(OLLAMA_BASE_URL, request.model) if request.model else get_baseline_client()
     status = client.health()
     if not status["available"]:
         raise HTTPException(
@@ -393,13 +395,17 @@ def benchmark_run_detail(run_id: int):
 
 
 @app.post("/api/benchmark/baseline")
-def baseline_benchmark(dataset: str = "data/evaluation/custom_demo.jsonl", run_type: str = "baseline"):
+def baseline_benchmark(
+    dataset: str = "data/evaluation/custom_demo.jsonl",
+    run_type: str = "baseline",
+    model: str | None = None,
+):
     dataset_path = Path(dataset)
     if not dataset_path.is_absolute():
         dataset_path = Path(__file__).resolve().parent.parent / dataset_path
     if not dataset_path.exists():
         raise HTTPException(status_code=404, detail=f"Dataset not found: {dataset_path}")
-    client = get_baseline_client()
+    client = OllamaClient(OLLAMA_BASE_URL, model) if model else get_baseline_client()
     status = client.health()
     if not status["available"]:
         raise HTTPException(status_code=503, detail=status["message"])
