@@ -136,8 +136,8 @@ def verify_sql(
     db_issue_count = len(issues)
 
     # Context-grounded check against the supplied_schema shown to the LLM (catches T3 / RAG hallucinations).
-    supplied_tables = parse_supplied_schema(supplied_schema)
-    if supplied_tables:
+    if supplied_schema is not None:
+        supplied_tables = parse_supplied_schema(supplied_schema)
         supplied_all_columns = {col for cols in supplied_tables.values() for col in cols}
         supplied_ref_columns = {
             col

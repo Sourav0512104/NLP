@@ -295,16 +295,13 @@ def generate(request: GenerateRequest):
     schema = manager.inspect()
     all_table_names = {t["name"] for t in schema["tables"]}
 
-    if request.relevant_tables:
+    if request.relevant_tables is not None:
         relevant = set(request.relevant_tables) & all_table_names
     elif request.reference_sql and not request.reference_sql.strip().upper().startswith("UNANSWERABLE"):
-        relevant = _extract_tables_from_sql(request.reference_sql, all_table_names)
+        relevant = _extract_tables_from_sql(request.reference_sql, all_table_names) or all_table_names
     else:
         default_demo = {"customers", "orders", "order_items", "products"}
         relevant = (default_demo & all_table_names) or all_table_names
-
-    if not relevant:
-        relevant = all_table_names
 
     context = build_context(
         schema["tables"],

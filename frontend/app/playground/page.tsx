@@ -82,7 +82,7 @@ export default function PlaygroundPage() {
       const data = await apiPost<GenerateResponse>("/api/generate", {
         question,
         tier,
-        relevant_tables: relevantTables.length ? relevantTables : undefined,
+        relevant_tables: relevantTables,
         remove_field: tier === "T3" && removeField.trim() ? removeField.trim() : undefined,
         reference_sql: referenceSql.trim() ? referenceSql.trim() : undefined,
         model: selectedModel || undefined,
@@ -180,11 +180,10 @@ export default function PlaygroundPage() {
                       type="button"
                       key={t.name}
                       onClick={() => toggleTable(t.name)}
-                      className={`rounded-md border px-2.5 py-1 text-[11px] font-medium transition ${
-                        selected
-                          ? "border-slate-900 bg-slate-900 text-white"
-                          : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                      }`}
+                      className={`rounded-md border px-2.5 py-1 text-[11px] font-medium transition ${selected
+                        ? "border-slate-900 bg-slate-900 text-white"
+                        : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                        }`}
                     >
                       {t.name}
                     </button>
@@ -251,16 +250,14 @@ export default function PlaygroundPage() {
             <section className="rounded-xl border border-slate-200 bg-white">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-3">
                 <span className="text-[12px] font-semibold">
-                  Generated result {result.tier ? `(${result.tier})` : ""}{" "}
-                  {result.model ? <span className="font-normal text-slate-500">· {result.model}</span> : null}
+                  Generated result {result.tier ? `(${result.tier})` : ""}
                 </span>
                 {result.comparison && (
                   <span
-                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-                      result.comparison.execution_correct
-                        ? "bg-emerald-50 text-emerald-700"
-                        : "bg-red-50 text-red-700"
-                    }`}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${result.comparison.execution_correct
+                      ? "bg-emerald-50 text-emerald-700"
+                      : "bg-red-50 text-red-700"
+                      }`}
                   >
                     {result.comparison.execution_correct ? <CheckCircle2 size={13} /> : <XCircle size={13} />}
                     {result.comparison.execution_correct ? "Execution Match" : "Mismatch"} ({result.comparison.match_detail})
