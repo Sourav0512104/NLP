@@ -177,9 +177,24 @@ def main() -> None:
     model.config.use_cache = False
     model = prepare_model_for_kbit_training(model, use_gradient_checkpointing=True)
 
-    if args.init_adapter is not None:
-        print(f"Initializing trainable LoRA weights from {args.init_adapter}...")
-        model = PeftModel.from_pretrained(model, str(args.init_adapter), is_trainable=True)
+    init_adapter_path = args.init_adapter
+    if init_adapter_path is not None and not (init_adapter_path / "adapter_config.json").exists():
+        checkpoints = sorted(
+            [p for p in init_adapter_path.glob("checkpoint-*") if (p / "adapter_config.json").exists()],
+            key=lambda p: int(p.name.split("-")[-1]) if p.name.split("-")[-1].isdigit() else -1,
+        )
+        if checkpoints:
+            init_adapter_path = checkpoints[-1]
+        else:
+            print(
+                f"WARNING: adapter_config.json not found at {init_adapter_path}; "
+                "falling back to fresh LoRA initialization."
+            )
+            init_adapter_path = None
+
+    if init_adapter_path is not None:
+        print(f"Initializing trainable LoRA weights from {init_adapter_path}...")
+        model = PeftModel.from_pretrained(model, str(init_adapter_path), is_trainable=True)
     else:
         lora_config = LoraConfig(
             r=args.lora_r,
