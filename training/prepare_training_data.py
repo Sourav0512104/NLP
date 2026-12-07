@@ -14,6 +14,7 @@ from backend.database.manager import DatabaseManager
 from backend.datasets.bird_loader import (
     download_bird_database_archive,
     download_bird_split,
+    ensure_bird_databases_extracted,
     find_database_file,
     load_bird_records,
 )
@@ -237,9 +238,12 @@ def main() -> None:
         if not list(args.bird_root.rglob("train_filtered.jsonl")):
             print("Downloading BIRD train_filtered metadata...")
             download_bird_split(meta_dir, "train_filtered")
-        if not list(args.bird_root.rglob("*.sqlite")):
+        db_count = ensure_bird_databases_extracted(args.bird_root)
+        if db_count == 0:
             print("Downloading BIRD train database archive...")
             download_bird_database_archive(db_dir, "train")
+            db_count = ensure_bird_databases_extracted(args.bird_root)
+        print(f"Ready SQLite databases under {args.bird_root}: {db_count}")
 
     records = load_bird_records(args.bird_root, "train_filtered")
     excluded_dbs = _load_excluded_mini_dev_dbs(args.bird_root)

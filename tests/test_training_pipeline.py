@@ -4,8 +4,10 @@ from pathlib import Path
 import sqlite3
 import tempfile
 import unittest
+import zipfile
 
 from backend.database.sample_database import create_sample_database
+from backend.datasets.bird_loader import ensure_bird_databases_extracted, find_database_file
 from training.common import (
     extract_gold_schema_links,
     format_target_response,
@@ -99,6 +101,32 @@ class TrainingPipelineTests(unittest.TestCase):
         self.assertNotIn("db_leaky_minidev", train_dbs | val_dbs)
         self.assertEqual(len(train_items) + len(val_items), 12)
         self.assertIn("T3", metadata["train"]["tiers"])
+
+    def test_nested_bird_zip_extraction_and_macosx_skip(self):
+        bird_root = self.root / "bird"
+        db_dir = bird_root / "databases"
+        db_dir.mkdir(parents=True, exist_ok=True)
+
+        # Build sample sqlite
+        sample_db = self.root / "movie_platform.sqlite"
+        create_sample_database(sample_db)
+
+        # Create inner train_databases.zip containing real sqlite + __MACOSX garbage
+        inner_zip = self.root / "train_databases.zip"
+        with zipfile.ZipFile(inner_zip, "w") as zf:
+            zf.write(sample_db, "train_databases/movie_platform/movie_platform.sqlite")
+            zf.writestr("__MACOSX/train_databases/movie_platform/._movie_platform.sqlite", b"appledouble")
+
+        # Create outer train.zip containing nested train_databases.zip
+        outer_zip = db_dir / "train.zip"
+        with zipfile.ZipFile(outer_zip, "w") as zf:
+            zf.write(inner_zip, "train/train_databases.zip")
+
+        count = ensure_bird_databases_extracted(bird_root)
+        self.assertEqual(count, 1)
+        found = find_database_file(bird_root, "movie_platform")
+        self.assertIsNotNone(found)
+        self.assertFalse(found.name.startswith("._"))
 
 
 if __name__ == "__main__":
