@@ -138,6 +138,22 @@ class VerifierAndEvaluatorTests(unittest.TestCase):
         serialized_fk = serialize_schema(t3_fk["tables"])
         self.assertNotIn("order_items.product_id", serialized_fk)
 
+        # Foreign keys with referenced_column=None (valid SQLite PRAGMA output) must not crash
+        tables_with_none_fk = [
+            {
+                "name": "child",
+                "columns": [{"name": "id", "type": "INTEGER", "primary_key": True, "not_null": True}],
+                "foreign_keys": [{"column": "parent_id", "referenced_table": "parent", "referenced_column": None}],
+            },
+            {
+                "name": "parent",
+                "columns": [{"name": "id", "type": "INTEGER", "primary_key": True, "not_null": True}],
+                "foreign_keys": [],
+            },
+        ]
+        t3_none = build_context(tables_with_none_fk, {"child", "parent"}, "T3", remove_field="parent.id")
+        self.assertIn("Foreign key: child.parent_id -> parent", serialize_schema(t3_none["tables"]))
+
     def test_classify_failure_and_full_baseline_persistence(self):
         self.assertEqual(classify_failure("UNANSWERABLE", True, {"valid": False}, True), "none")
         self.assertEqual(classify_failure("SELECT 1", True, {"valid": True}, False), "missed_abstention")

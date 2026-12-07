@@ -42,11 +42,11 @@ def build_context(
                 if not (
                     (
                         table_copy["name"].lower() == target_table_lower
-                        and fk["column"].lower() == target_col_lower
+                        and (fk.get("column") or "").lower() == target_col_lower
                     )
                     or (
-                        fk["referenced_table"].lower() == target_table_lower
-                        and fk["referenced_column"].lower() == target_col_lower
+                        (fk.get("referenced_table") or "").lower() == target_table_lower
+                        and (fk.get("referenced_column") or "").lower() == target_col_lower
                     )
                 )
             ]

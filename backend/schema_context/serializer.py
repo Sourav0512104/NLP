@@ -14,8 +14,10 @@ def serialize_schema(tables: Iterable[dict]) -> str:
             parts.append(f"{column['name']} {column['type']}{suffix}".strip())
         lines.append(f"Table {table['name']} ({', '.join(parts)})")
         for foreign_key in table["foreign_keys"]:
+            ref_table = foreign_key.get("referenced_table") or ""
+            ref_col = foreign_key.get("referenced_column")
+            target = f"{ref_table}.{ref_col}" if ref_col else ref_table
             lines.append(
-                f"Foreign key: {table['name']}.{foreign_key['column']} -> "
-                f"{foreign_key['referenced_table']}.{foreign_key['referenced_column']}"
+                f"Foreign key: {table['name']}.{foreign_key['column']} -> {target}"
             )
     return "\n".join(lines)
