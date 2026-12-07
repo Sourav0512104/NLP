@@ -21,7 +21,7 @@ from backend.datasets.bird_loader import (
 from backend.inference.prompt_builder import build_prompt
 from backend.schema_context.noise_generator import build_context
 from backend.schema_context.serializer import serialize_schema
-from training.common import extract_gold_schema_links, format_target_response
+from training.common import extract_gold_schema_links, extract_select_schema_links, format_target_response
 
 
 def _load_excluded_mini_dev_dbs(bird_root: Path) -> set[str]:
@@ -146,8 +146,11 @@ def build_training_examples(
         if roll < t3_ratio:
             tier = "T3"
             unanswerable = True
-            non_id_links = [lnk for lnk in gold_links if not lnk.lower().endswith("id") and not lnk.lower().endswith("_id")]
-            remove_field = rng.choice(non_id_links or gold_links)
+            select_links = extract_select_schema_links(gold_sql, schema["tables"])
+            select_non_id = [lnk for lnk in select_links if not lnk.lower().endswith("id") and not lnk.lower().endswith("_id")]
+            gold_non_id = [lnk for lnk in gold_links if not lnk.lower().endswith("id") and not lnk.lower().endswith("_id")]
+            candidates = select_non_id or select_links or gold_non_id or gold_links
+            remove_field = rng.choice(candidates)
             schema_link_str = f"UNANSWERABLE: Missing required schema field {remove_field}"
             ref_sql = "UNANSWERABLE"
             target_text = format_target_response("", "", unanswerable=True, removed_field=remove_field)
@@ -155,9 +158,9 @@ def build_training_examples(
             unanswerable = False
             remove_field = None
             tier_roll = rng.random()
-            if tier_roll < 0.25:
+            if tier_roll < 0.20:
                 tier = "T0"
-            elif tier_roll < 0.60:
+            elif tier_roll < 0.55:
                 tier = "T1"
             else:
                 tier = "T2"

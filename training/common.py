@@ -165,3 +165,57 @@ def extract_gold_schema_links(sql: str, db_tables: list[dict[str, Any]]) -> tupl
                     break
 
     return relevant_tables, ordered_links
+
+
+def extract_select_schema_links(sql: str, db_tables: list[dict[str, Any]]) -> list[str]:
+    """Extract table.column references that appear in the top-level SELECT projection."""
+    try:
+        parsed = sqlglot.parse(sql, read="sqlite")
+        if not parsed or parsed[0] is None or not isinstance(parsed[0], exp.Select):
+            return []
+    except Exception:
+        return []
+
+    expression = parsed[0]
+    table_by_lower = {t["name"].lower(): t for t in db_tables}
+    cols_by_table_lower = {
+        t["name"].lower(): {c["name"].lower(): c["name"] for c in t["columns"]}
+        for t in db_tables
+    }
+    cte_names = {cte.alias_or_name.lower() for cte in expression.find_all(exp.CTE) if cte.alias_or_name}
+
+    relevant_tables: set[str] = set()
+    alias_to_table: dict[str, str] = {}
+    for table in expression.find_all(exp.Table):
+        if not table.name:
+            continue
+        t_lower = table.name.lower()
+        if t_lower in cte_names or t_lower not in table_by_lower:
+            continue
+        relevant_tables.add(table_by_lower[t_lower]["name"])
+        alias_to_table[t_lower] = t_lower
+        if table.alias:
+            alias_to_table[table.alias.lower()] = t_lower
+
+    select_links: list[str] = []
+    for proj in expression.expressions:
+        for column in proj.find_all(exp.Column):
+            if isinstance(column.this, exp.Star) or not column.name:
+                continue
+            col_lower = column.name.lower()
+            qualifier = column.table.lower() if column.table else None
+            if qualifier:
+                resolved = alias_to_table.get(qualifier)
+                if resolved and resolved in cols_by_table_lower and col_lower in cols_by_table_lower[resolved]:
+                    ref = f"{table_by_lower[resolved]['name']}.{cols_by_table_lower[resolved][col_lower]}"
+                    if ref not in select_links:
+                        select_links.append(ref)
+            else:
+                for rel_table in sorted(relevant_tables):
+                    rel_lower = rel_table.lower()
+                    if col_lower in cols_by_table_lower.get(rel_lower, {}):
+                        ref = f"{rel_table}.{cols_by_table_lower[rel_lower][col_lower]}"
+                        if ref not in select_links:
+                            select_links.append(ref)
+                        break
+    return select_links

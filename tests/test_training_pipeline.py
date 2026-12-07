@@ -10,6 +10,7 @@ from backend.database.sample_database import create_sample_database
 from backend.datasets.bird_loader import ensure_bird_databases_extracted, find_database_file
 from training.common import (
     extract_gold_schema_links,
+    extract_select_schema_links,
     format_target_response,
     tokenize_with_assistant_mask,
 )
@@ -48,6 +49,21 @@ class TrainingPipelineTests(unittest.TestCase):
         self.assertIn("customers.name", links)
         self.assertIn("payments.amount", links)
         self.assertIn("orders.customer_id", links)
+
+    def test_extract_select_schema_links_ignores_where_only_columns(self):
+        db_path = self.root / "shop2.sqlite"
+        create_sample_database(db_path)
+        from backend.database.manager import DatabaseManager
+
+        tables = DatabaseManager(db_path).inspect()["tables"]
+        select_links = extract_select_schema_links(
+            "SELECT c.name, SUM(p.amount) AS paid FROM customers c "
+            "JOIN orders o ON c.customer_id = o.customer_id "
+            "JOIN payments p ON o.order_id = p.order_id "
+            "WHERE c.country = 'India' GROUP BY c.customer_id",
+            tables,
+        )
+        self.assertEqual(select_links, ["customers.name", "payments.amount"])
 
     def test_tokenize_with_assistant_mask_masks_prompt_only(self):
         tok = _DummyTokenizer()
